@@ -179,7 +179,7 @@ input[aria-invalid="true"], .arquivo[aria-invalid="true"] { border-color: var(--
 
   <div class="card done" id="done" hidden>
     <div class="head">
-      <div><b>Vale enviado ao Setor P4.</b> Anote o protocolo:</div>
+      <div><b>Vale registrado no Setor P4.</b> Anote o protocolo:</div>
       <div class="proto" id="done-proto"></div>
     </div>
     <h2 id="instrucoes-titulo" tabindex="-1">Atenção: faça isto agora</h2>
@@ -486,11 +486,11 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyOSHHt4AaF1HE-Ii0HmJRs
   anexo("foto", "f-foto", "btn-foto", "nome-foto");
   anexo("assinada", "f-assinada", "btn-assinada", "nome-assinada");
 
-  /* Foto grande (mais de 1,5 MB) é reduzida para no máximo 2000 px em JPEG,
+  /* Foto grande (mais de 700 KB) é reduzida para no máximo 2000 px em JPEG,
      para enviar mais rápido pelo 4G. PDF e imagens pequenas vão como estão. */
   function reduzirFoto(f) {
     return new Promise((ok) => {
-      if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size <= 1.5 * 1024 * 1024) return ok(f);
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size <= 700 * 1024) return ok(f);
       const img = new Image();
       const url = URL.createObjectURL(f);
       img.onload = () => {
@@ -504,7 +504,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyOSHHt4AaF1HE-Ii0HmJRs
         c.toBlob((b) => {
           if (!b || b.size >= f.size) return ok(f);
           ok(new File([b], (f.name || "foto").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }));
-        }, "image/jpeg", 0.85);
+        }, "image/jpeg", 0.8);
       };
       img.onerror = () => { URL.revokeObjectURL(url); ok(f); };
       img.src = url;
@@ -578,6 +578,13 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyOSHHt4AaF1HE-Ii0HmJRs
       $("tela-form").hidden = $("titulo").hidden = $("lead").hidden = true;
       $("done").hidden = false;
       fecharEspera();
+      // Pede o e-mail sem fazer o policial esperar. Se falhar, o servidor manda em até 5 minutos.
+      fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ acao: "enviarEmail", protocolo: r.protocolo }),
+        keepalive: true
+      }).catch(() => {});
       $("instrucoes-titulo").focus({ preventScroll: true });
       window.scrollTo(0, 0);
     } catch (err) {
