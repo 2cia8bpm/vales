@@ -85,6 +85,16 @@ input[aria-invalid="true"], .arquivo[aria-invalid="true"] { border-color: var(--
 @keyframes pisca { 50% { background: var(--accent-soft) } }
 @media (prefers-reduced-motion: reduce) { .errs.destaque .err { animation: none } }
 
+/* Aviso de espera durante o envio */
+#espera { background: rgba(10, 16, 24, .88) }
+#espera .caixa { text-align: center; justify-items: center; padding: 30px 22px; gap: 14px }
+#espera h2 { font-size: 34px; line-height: 1.1 }
+#espera .forte { font-size: 19px; font-weight: 600 }
+#espera .tempo { font: 500 16px var(--f-mono); color: var(--muted) }
+.giro { width: 72px; height: 72px; border-radius: 50%; border: 8px solid var(--line); border-top-color: var(--accent); animation: gira 1s linear infinite }
+@keyframes gira { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .giro { animation-duration: 4s } }
+
 @media (max-width: 640px) {
   .grid, .errs { grid-template-columns: 1fr }
   .brand strong { font-size: 22px }
@@ -181,6 +191,16 @@ input[aria-invalid="true"], .arquivo[aria-invalid="true"] { border-color: var(--
     <div class="actions">
       <button class="btn btn-primary" id="modal-erro-ok" type="button">Escolher agora</button>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="espera" role="alertdialog" aria-modal="true" aria-labelledby="espera-titulo" aria-describedby="espera-texto" tabindex="-1" hidden>
+  <div class="caixa">
+    <div class="giro" aria-hidden="true"></div>
+    <h2 id="espera-titulo">Aguarde, enviando o vale</h2>
+    <p class="forte" id="espera-texto">Não feche nem recarregue a página.</p>
+    <p id="espera-etapa" role="status"></p>
+    <p class="tempo" id="espera-tempo" aria-hidden="true"></p>
   </div>
 </div>
 
@@ -492,6 +512,31 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyOSHHt4AaF1HE-Ii0HmJRs
     });
   }
 
+  /* Aviso de espera: cobre a tela até o servidor responder */
+  let relogio = null;
+  const avisarSaida = (e) => { e.preventDefault(); e.returnValue = ""; };
+  function etapaEspera(texto) { $("espera-etapa").textContent = texto; }
+  function abrirEspera() {
+    const inicio = Date.now();
+    const contar = () => {
+      const s = Math.floor((Date.now() - inicio) / 1000);
+      $("espera-tempo").textContent = s + (s === 1 ? " segundo" : " segundos");
+      if (s === 30) etapaEspera("Está demorando mais que o normal, mas continua enviando. Aguarde.");
+    };
+    contar();
+    clearInterval(relogio);
+    relogio = setInterval(contar, 1000);
+    window.addEventListener("beforeunload", avisarSaida);
+    $("espera").hidden = false;
+    $("espera").focus();
+  }
+  function fecharEspera() {
+    clearInterval(relogio);
+    window.removeEventListener("beforeunload", avisarSaida);
+    $("espera").hidden = true;
+  }
+  $("espera").addEventListener("keydown", (e) => { if (e.key === "Tab") e.preventDefault(); });
+
   /* ENVIAR: registra, anexa e manda o e-mail de uma vez */
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -506,11 +551,14 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyOSHHt4AaF1HE-Ii0HmJRs
 
     const btn = $("enviar");
     btn.disabled = true;
-    msg.textContent = "Enviando… não feche a página.";
+    etapaEspera("Preparando a declaração e a foto…");
+    abrirEspera();
     try {
+      await new Promise((r) => setTimeout(r, 50)); // deixa o aviso aparecer antes do trabalho pesado
       v.declaracaoPdf = pdfBase64(v);
       const foto = await lerArquivo(anexos.foto, "foto");
       const assinada = anexos.assinada ? await lerArquivo(anexos.assinada, "assinada") : null;
+      etapaEspera("Enviando ao Setor P4…");
       const r = await servidor("enviarVale", { dados: v, foto, assinada });
       $("done-proto").textContent = r.protocolo;
       $("aviso-manual").hidden = !!anexos.assinada;
@@ -521,6 +569,9 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyOSHHt4AaF1HE-Ii0HmJRs
       msg.className = "msg err";
       msg.textContent = "Não foi possível enviar: " + textoErro(err);
       btn.disabled = false;
+      btn.focus();
+    } finally {
+      fecharEspera();
     }
   });
 })();
