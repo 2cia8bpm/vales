@@ -85,6 +85,14 @@ input[aria-invalid="true"], .arquivo[aria-invalid="true"] { border-color: var(--
 @keyframes pisca { 50% { background: var(--accent-soft) } }
 @media (prefers-reduced-motion: reduce) { .errs.destaque .err { animation: none } }
 
+/* Instruções depois do envio */
+.done h2 { font-family: var(--f-display); font-size: 28px; line-height: 1.15; margin: 8px 0 0 }
+.done h2:focus { outline: none }
+.instrucoes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px }
+.instrucoes li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; border: 2px solid var(--accent); border-radius: 8px; padding: 16px; font-size: 19px; line-height: 1.4 }
+.instrucoes .num { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #1a1200; display: grid; place-items: center; font: 700 26px/1 var(--f-display) }
+.instrucoes strong { display: block; margin-top: 6px }
+
 /* Aviso de espera durante o envio */
 #espera { background: rgba(10, 16, 24, .88) }
 #espera .caixa { text-align: center; justify-items: center; padding: 30px 22px; gap: 14px }
@@ -109,8 +117,8 @@ input[aria-invalid="true"], .arquivo[aria-invalid="true"] { border-color: var(--
 </header>
 
 <main class="wrap">
-  <h1>Vale abastecimento</h1>
-  <p class="lead">Escolha o erro, preencha os dados, anexe a foto do vale e toque em <b>Enviar</b>. Tudo vai de uma vez para o Setor P4.</p>
+  <h1 id="titulo">Vale abastecimento</h1>
+  <p class="lead" id="lead">Escolha o erro, preencha os dados, anexe a foto do vale e toque em <b>Enviar</b>. Tudo vai de uma vez para o Setor P4.</p>
 
   <section id="tela-form">
     <p class="step">1. Qual erro deu no vale?</p>
@@ -174,6 +182,11 @@ input[aria-invalid="true"], .arquivo[aria-invalid="true"] { border-color: var(--
       <div><b>Vale enviado ao Setor P4.</b> Anote o protocolo:</div>
       <div class="proto" id="done-proto"></div>
     </div>
+    <h2 id="instrucoes-titulo" tabindex="-1">Atenção: faça isto agora</h2>
+    <ol class="instrucoes">
+      <li><span class="num" aria-hidden="true">1</span><div>Entregue o cartão abastecimento + VALE na guarda do quartel.<strong>O cartão deve ficar retido.</strong></div></li>
+      <li><span class="num" aria-hidden="true">2</span><div>Não esqueça de constar o vale em livro.</div></li>
+    </ol>
     <div class="aviso" id="aviso-manual" hidden>Você não anexou a declaração assinada pelo gov.br. Procure o Setor P4 para assinar a declaração impressa.</div>
     <span class="hint">Para enviar outro vale, recarregue a página.</span>
   </div>
@@ -562,8 +575,10 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyOSHHt4AaF1HE-Ii0HmJRs
       const r = await servidor("enviarVale", { dados: v, foto, assinada });
       $("done-proto").textContent = r.protocolo;
       $("aviso-manual").hidden = !!anexos.assinada;
-      $("tela-form").hidden = true;
+      $("tela-form").hidden = $("titulo").hidden = $("lead").hidden = true;
       $("done").hidden = false;
+      fecharEspera();
+      $("instrucoes-titulo").focus({ preventScroll: true });
       window.scrollTo(0, 0);
     } catch (err) {
       msg.className = "msg err";
